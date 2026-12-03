@@ -82,6 +82,17 @@
   .chip-row { position: absolute; left: 12px; top: 12px; z-index: 10; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .chip { border: 1px solid; border-radius: 999px; padding: 4px 10px; font-size: 11px; cursor: pointer; font-family: ui-monospace, monospace; background: transparent; }
   .hint { position: absolute; bottom: 12px; left: 12px; font-family: ui-monospace, monospace; font-size: 11px; color: #8a8a99; pointer-events: none; }
+  /* Botón pausa / inicio del campo de partículas */
+  .play-toggle { position: absolute; left: 12px; top: 12px; z-index: 11;
+    display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+    background: rgba(10,10,12,.6); border: 1px solid #26262e; color: #d8c3a5;
+    border-radius: 999px; padding: 6px 14px 6px 12px; font-family: ui-monospace, monospace;
+    font-size: 12px; line-height: 1; backdrop-filter: blur(3px);
+    transition: border-color .2s, color .2s, background .2s; }
+  .play-toggle:hover { border-color: #d8c3a5; color: #f0e6d6; background: rgba(216,195,165,.1); }
+  .play-toggle.is-paused { border-color: #9ece6a; color: #9ece6a; }
+  .play-toggle.is-paused:hover { background: rgba(158,206,106,.12); }
+  .play-label { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
   /* Selectores (localidad / zona de la casa) en la esquina inferior derecha */
   .selectors-br { position: absolute; right: 12px; bottom: 12px; z-index: 9;
     display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; justify-content: flex-end;
@@ -170,6 +181,10 @@
 
     /* Pista inferior izquierda: que no choque con la leyenda */
     .hint { font-size: 10px; }
+
+    /* Botón pausa/inicio más compacto en móvil */
+    .play-toggle { left: 8px; top: 8px; padding: 5px 11px 5px 10px; font-size: 11px; gap: 6px; }
+    .play-label { font-size: 10px; }
 
     /* Modal "Sobre la obra" ocupa casi toda la pantalla */
     .about-modal { padding: 22px 20px; max-height: 88vh; max-height: 88dvh; }
@@ -973,10 +988,17 @@ function ParticleField({liveRef,snapshot,localityId,zoneId}){
   // el índice actual desde aquí, evitando el problema de clausura obsoleta.
   const phraseIdxRef=useRef(phraseIdx);
   phraseIdxRef.current=phraseIdx;
+  // PAUSA / INICIO: congela el campo de partículas y el ciclo de frases.
+  // pausedRef permite que el bucle rAF (creado una sola vez) lea el estado
+  // actual sin tener que recrearse.
+  const [paused,setPaused]=useState(false);
+  const pausedRef=useRef(paused);
+  pausedRef.current=paused;
   useEffect(()=>{
     // Ciclo: la frase se forma, se DETIENE ~10 s quieta y legible, se disuelve
     // y cambia por otra distinta. Total ~13,5 s por frase.
     const id=setInterval(()=>{
+      if(pausedRef.current) return;   // en pausa, la frase no cambia
       setPhraseVisible(false);
       // disolver las burbujas del texto
       textStateRef.current.mode='dissolving';
@@ -1015,6 +1037,10 @@ function ParticleField({liveRef,snapshot,localityId,zoneId}){
   useEffect(()=>{
     let prev=performance.now();
     const tick=now=>{
+      // PAUSA: congelamos el fotograma actual. No limpiamos ni avanzamos física;
+      // solo mantenemos 'prev' al día para que al reanudar no haya un salto por
+      // un dt enorme acumulado.
+      if(pausedRef.current){ prev=now; rafRef.current=requestAnimationFrame(tick); return; }
       const dt=Math.min(50,now-prev)/1000; prev=now;
       const c=canvasRef.current; if(!c){rafRef.current=requestAnimationFrame(tick);return;} const ctx=c.getContext('2d'); if(!ctx)return;
       const w=c.clientWidth,hh=c.clientHeight;
@@ -1164,6 +1190,13 @@ function ParticleField({liveRef,snapshot,localityId,zoneId}){
   const manifestoColor = typeInfo ? typeInfo.color : '#d8c3a5';
   return h('div',{ref:wrapRef,className:'canvas-wrap'},
     h('canvas',{ref:canvasRef}),
+    // Botón PAUSA / INICIO del campo de partículas (esquina superior izquierda).
+    h('button',{
+      className:'play-toggle'+(paused?' is-paused':''),
+      onClick:()=>setPaused(p=>!p),
+      title: paused?'Reanudar la animación':'Pausar la animación',
+      'aria-label': paused?'Reanudar':'Pausar'
+    }, paused?'▶':'❚❚', h('span',{className:'play-label'}, paused?'Iniciar':'Pausa')),
     // (El manifiesto completo lo forman ahora las BURBUJAS en el canvas.)
     // Leyenda de colores por variable (abajo-izquierda), con % y resaltado del dominante.
     h('div',{className:'legend'},
