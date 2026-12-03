@@ -1049,6 +1049,13 @@ function ParticleField({liveRef,snapshot,localityId,zoneId}){
       // Tamaño de vivienda: casas grandes -> burbujas algo mayores (más "espacio").
       const homeV=vals.homeSize!=null?vals.homeSize:0.5;
       const sizeMul=0.8+homeV*0.6;
+      // VELOCIDAD POR TEMPERATURA: a mayor temperatura, las burbujas se mueven
+      // más rápido (la fermentación se acelera con el calor); a menor
+      // temperatura, más lentas. temperature es un valor normalizado 0-1
+      // (≈4 °C -> 0, ≈24 °C -> 1). Mapeamos a un multiplicador de velocidad:
+      // frío ≈ 0.45× (casi en reposo) y cálido ≈ 1.85× (efervescencia viva).
+      const tempN = vals.temperature!=null ? vals.temperature : 0.5;
+      const tempSpeed = 0.45 + tempN*1.40;   // 0.45 (frío) .. 1.85 (cálido)
 
       // NACIMIENTO: todas las burbujas en UN SOLO COLOR (amarillo cobre muy claro),
       // fondo sobrio para que el PROTAGONISMO cromático lo lleve el texto.
@@ -1063,8 +1070,8 @@ function ParticleField({liveRef,snapshot,localityId,zoneId}){
       for(let i=0;i<toSpawn&&partsRef.current.length<maxParts;i++){
         partsRef.current.push({
           x:Math.random()*w, y:hh+6,
-          vx:(Math.random()-0.5)*(8+energy*22),
-          vy:-(28+Math.random()*34+energy*70),   // ascenso más lento => se ve el recorrido completo
+          vx:(Math.random()-0.5)*(8+energy*22)*tempSpeed,
+          vy:-(28+Math.random()*34+energy*70)*tempSpeed,   // ascenso modulado por temperatura
           r:(1.1+Math.random()*(2.0+energy*2.6))*sizeMul,
           life:0, maxLife:9+Math.random()*5,      // viven mucho: cruzan toda la pantalla
           hue:BUBBLE_HUE+(Math.random()-0.5)*8    // leve variación tonal dentro del mismo color
@@ -1085,7 +1092,7 @@ function ParticleField({liveRef,snapshot,localityId,zoneId}){
       const collapse=collapseRef.current;
 
       ctx.globalCompositeOperation='lighter';
-      const turb=10+energy*80;
+      const turb=(10+energy*80)*tempSpeed;   // la agitación lateral también sube con la temperatura
       // umbral de absorción: cuando colapsa, el "techo" baja y absorbe partículas.
       const ceiling=hh*(0.02+ (1-collapse)*0.06);
       for(let i=ps.length-1;i>=0;i--){
@@ -1359,7 +1366,7 @@ function App(){
               h('span',{className:'mono muted',style:{fontSize:10,textTransform:'uppercase',letterSpacing:'.06em'}},'Zona de la casa'),
               h('select',{value:zoneId,onChange:e=>setZoneId(e.target.value)},HOME_ZONES.map(z=>h('option',{key:z.id,value:z.id},z.name))))),
           h(ParticleField,{liveRef:latest,snapshot,localityId,zoneId}),
-          h('p',{className:'hint'},'Partículas efervescentes · clima real de Bogotá · burbujean con los cruces de datos')),
+          h('p',{className:'hint'},'Partículas efervescentes · clima real de Bogotá · la temperatura marca su velocidad')),
         h('aside',{className:'panel'},h(LivePanel,{snapshot,localityId,zoneId})))
     ),
     // Modal "Sobre la obra"
