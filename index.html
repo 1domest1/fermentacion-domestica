@@ -964,12 +964,17 @@ function NodePanel({graph,node,onSelect,onGoToChapter}){
 // Parte un texto en varias líneas para que quepa en maxChars por línea
 // (sin cortar palabras).
 function wrapText(text, maxChars){
-  const words=text.split(' '); const lines=[]; let cur='';
-  for(const wd of words){
-    if((cur+' '+wd).trim().length<=maxChars){ cur=(cur+' '+wd).trim(); }
-    else { if(cur)lines.push(cur); cur=wd; }
+  const lines=[];
+  // Respetamos saltos de línea explícitos (\n) como saltos forzados; dentro de
+  // cada segmento, se envuelve por palabras hasta maxChars sin cortar palabras.
+  for(const segment of String(text).split('\n')){
+    const words=segment.split(' '); let cur='';
+    for(const wd of words){
+      if((cur+' '+wd).trim().length<=maxChars){ cur=(cur+' '+wd).trim(); }
+      else { if(cur)lines.push(cur); cur=wd; }
+    }
+    lines.push(cur); // empuja el resto del segmento (incluso si queda vacío, mantiene el salto)
   }
-  if(cur)lines.push(cur);
   return lines;
 }
 // Calcula puntos objetivo (x,y) que dibujan un TEXTO MULTILÍNEA, muestreando
@@ -1150,7 +1155,9 @@ function ParticleField({liveRef,snapshot,localityId,zoneId}){
       // disuelven/reforman en cada cambio de frase. El color CAMBIA por frase.
       const st=textStateRef.current;
       const curIdx=phraseIdxRef.current;   // SIEMPRE el índice actual (no la clausura)
-      const fullText='LA FERMENTACIÓN ES: '+MANIFESTO[curIdx];
+      // Salto forzado: "LA FERMENTACIÓN ES:" siempre en su propio renglón y la
+      // frase del manifiesto comienza en el renglón siguiente.
+      const fullText='LA FERMENTACIÓN ES:\n'+MANIFESTO[curIdx];
       // paleta por la que rota el color del texto, un color por frase.
       const TEXT_HUES=[95,270,40,320,200,150,350,55,220];
       const textHue=TEXT_HUES[curIdx%TEXT_HUES.length];
